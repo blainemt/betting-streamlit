@@ -7,7 +7,7 @@ exec 9>/tmp/betting-streamlit-git.lock
 flock -w 120 9 || { echo "git lock busy"; exit 4; }
 python3 tracker_prepare.py; rc=$?
 if [ $rc -eq 3 ]; then  # nothing new, unless an earlier run wrote the file but did not commit/push it
-  [ -n "$(git status --porcelain -- tracker_data)" ] || [ "$(git rev-list --count origin/main..HEAD -- tracker_data 2>/dev/null)" != 0 ] || exit 0
+  [ "${1:-}" = "--with-code" ] || [ -n "$(git status --porcelain -- tracker_data)" ] || [ "$(git rev-list --count origin/main..HEAD -- tracker_data 2>/dev/null)" != 0 ] || exit 0
   rc=0
 fi
 [ $rc -ne 0 ] && exit $rc

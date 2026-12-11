@@ -4,7 +4,6 @@
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 SRC=/workspace/master-betting/research/live_tracker
 LOG=/workspace/betting-streamlit/tracker_loop.log
-last=0
 age_and_day() { python3 - <<PY
 import json,time,datetime as dt
 from zoneinfo import ZoneInfo
@@ -15,17 +14,18 @@ except Exception: age,day=9999,False
 print(int(age), 1 if day else 0)
 PY
 }
+lastm=0
 while true; do
-  now=$(date +%s)
   read age sameday < <(age_and_day)
-  if [ "$sameday" = 0 ] || [ $((now-last)) -ge 540 ]; then
-    if [ "$sameday" = 0 ] || [ "$age" -gt 8 ]; then
-      echo "$(date '+%F %T') compute (age ${age}m sameday=$sameday)" >> "$LOG"
-      (cd /workspace/master-betting && timeout 300 python3 research/live_tracker/compute.py >> "$LOG" 2>&1) || echo "$(date '+%F %T') compute failed rc=$?" >> "$LOG"
-    fi
+  if [ "$sameday" = 0 ] || [ "$age" -ge 9 ]; then
+    echo "$(date '+%F %T') compute (age ${age}m sameday=$sameday)" >> "$LOG"
+    (cd /workspace/master-betting && timeout 300 python3 research/live_tracker/compute.py >> "$LOG" 2>&1) || echo "$(date '+%F %T') compute failed rc=$?" >> "$LOG"
+  fi
+  m=$(stat -c %Y "$SRC/latest.json" 2>/dev/null || echo 0)   # publish whenever latest.json changed (our compute, the webapp's, or the Page routine's)
+  if [ "$m" != "$lastm" ]; then
     echo "$(date '+%F %T') publish" >> "$LOG"
     bash /workspace/betting-streamlit/publish_tracker.sh >> "$LOG" 2>&1
-    last=$(date +%s)
+    lastm=$m
   fi
   sleep 60
 done
