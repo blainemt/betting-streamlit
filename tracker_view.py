@@ -94,10 +94,20 @@ def card_dabble(r):
             pct(r.get('full')), pct(r.get('part')), pct(r.get('any')))
         big += '<div class="sub dim">*any payout can be below the stake (Hedge partial tiers). Locked in so far: %s</div>' % money(r.get('locked'))
     tiers = ''
-    if r.get('tiers') and b == 'alive':
-        rows = ''.join('<tr><td>%d miss</td><td>%sx</td><td>%s</td><td>%s</td></tr>' % (t['k'], ('%g' % t['x']), money(t['usd']), pct(t['p'])) for t in r['tiers'])
-        est = '<div class="dim warn">Partial tiers are an estimate (scaled table).</div>' if r.get('tier_est') else ''
-        tiers = '<details><summary>Hedge payout tiers</summary><table><tr><th>misses</th><th>x</th><th>pays</th><th>chance</th></tr>%s</table>%s</details>' % (rows, est)
+    if r.get('tiers') and b in ('alive', 'busted'):
+        n = int(r.get('legs') or 16); mi = int(r.get('misses') or 0)
+        rows = ''
+        for t in sorted(r['tiers'], key=lambda t: t['k']):
+            k = t['k']
+            if k < mi:
+                sty, tag = ' style="opacity:.35;text-decoration:line-through"', ''
+            elif k == mi:
+                sty, tag = ' style="background:#1f3a24;font-weight:700"', ' &#9664; now'
+            else:
+                sty, tag = '', ''
+            rows += '<tr%s><td>%d/%d hit%s</td><td>%s</td><td>%sx</td><td>%s</td></tr>' % (sty, n - k, n, tag, money(t['usd']), ('%g' % t['x']), pct(t['p']) if k >= mi else '-')
+        est = '<div class="dim warn">Partial payouts are an estimate (scaled Hedge table); the Dabble betslip is the real number.</div>' if r.get('tier_est') else ''
+        tiers = '<h3>Payout by hits</h3><table><tr><th>hits</th><th>pays</th><th>x</th><th>chance</th></tr>%s</table>%s' % (rows, est)
     d = ''
     if b in ('alive', 'busted') and r.get('danger'):
         items = ''.join('<li><b>%s</b> <span class="p">%s</span><br><span class="dim">%s</span></li>' % (
