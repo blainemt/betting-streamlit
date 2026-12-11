@@ -25,7 +25,7 @@ old = None
 try: old = json.loads(OUT.read_text())
 except (OSError, ValueError): pass
 strip = lambda x: {k: v for k, v in x.items() if k not in VOLATILE}
-if old:
+if old and not os.environ.get('TRACKER_FORCE'):
     try:
         og, ng = dt.datetime.fromisoformat(old['generated_at']), dt.datetime.fromisoformat(d['generated_at'])
     except Exception:

@@ -61,7 +61,17 @@ def card_kalshi(r):
         d = '<details><summary>Shakiest open legs (%d)</summary><ul>%s</ul>%s</details>' % (
             r.get('danger_total', 0), items, ('<div class="dim">+%d more</div>' % more) if more > 0 else '')
     note = ('<div class="dim">%s</div>' % E(r['note'])) if r.get('note') else ''
-    return card(b, r['name'], 'Kalshi', label, big, '%d legs · stake %s · %s %s' % (legs, money(r['stake']), pay, buys), stat, d + note)
+    if b == 'busted':
+        payline = payblock('Would have paid ' + money(r['payout']), mx.strip(' ()'), '', dead=True)
+    else:
+        payline = payblock('Pays ' + money(r['payout']), mx.strip(' ()'), 'if every leg hits' + (' · all %d buys counted' % copies if copies > 1 else ''))
+    return card(b, r['name'], 'Kalshi', label, big, payline + '<div class="meta2">%d legs · stake %s %s</div>' % (legs, money(r['stake']), buys), stat, d + note)
+
+
+def payblock(text, mult, sub, dead=False):
+    m = ('<span class="payx">%s</span>' % E(mult)) if mult else ''
+    s = ('<div class="paysub">%s</div>' % E(sub)) if sub else ''
+    return '<div class="payline%s"><span class="pay">%s</span>%s</div>%s' % (' dead' if dead else '', E(text), m, s)
 
 
 def card_dabble(r):
@@ -94,7 +104,7 @@ def card_dabble(r):
             E(x['leg']), ('%.0f%% now' % x['p']) if x['p'] >= 0 else '?', E(x['detail'])) for x in r['danger'])
         d = '<details><summary>Shakiest open legs (%d)</summary><ul>%s</ul></details>' % (r.get('danger_total', 0), items)
     dup = '<span class="chip">%d entries on same legs (counted separately)</span>' % gn if gn > 1 else ''
-    meta = '%s picks · stake %s · top payout %s · %s %s' % (r['legs'] if r['legs'] else '?', money(r['stake']), money(r['payout']), E(str(r.get('mode') or 'Dabble')), dup)
+    meta = payblock(('Top payout ' + money(r['payout'])), '', 'if every pick hits', dead=(b in ('busted', 'lost'))) + '<div class="meta2">%s picks · stake %s · %s %s</div>' % (r['legs'] if r['legs'] else '?', money(r['stake']), E(str(r.get('mode') or 'Dabble')), dup)
     stat = '%s hit · %s lost · %s open · misses %s' % (r['won'], r['lost'], r['open'], r.get('misses', '?'))
     note = ('<div class="dim">%s</div>' % E(r['note'])) if r.get('note') else ''
     return card(b, r['name'], 'Dabble', label, big, meta, stat, tiers + d + note)
@@ -151,6 +161,12 @@ CSS = """
 .trk .dim{color:#8a95a3;font-size:12.5px}
 .trk .warn{color:#ffb454}
 .trk .meta{font-size:14px;margin-top:6px}
+.trk .payline{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:8px 0 0}
+.trk .pay{font-size:27px;font-weight:800;line-height:1.15;color:#ffe066}
+.trk .payx{font-size:19px;font-weight:700;color:#7ff0b0}
+.trk .payline.dead .pay{color:#9aa5b1;font-size:20px}.trk .payline.dead .payx{color:#7d8794;font-size:16px}
+.trk .paysub{font-size:13px;color:#b5beca;margin-bottom:2px}
+.trk .meta2{font-size:14px;color:#9aa5b1;margin-top:6px}
 .trk .stat{font-size:13px;color:#9aa5b1;margin:2px 0 6px}
 .trk .chip{display:inline-block;background:#26303d;border-radius:99px;padding:1px 9px;font-size:12px;margin-left:4px}
 .trk .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
