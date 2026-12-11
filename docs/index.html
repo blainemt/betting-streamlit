@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0e1116">
+<title>Live slip tracker</title>
+<style>
+html,body{margin:0;background:#0e1116}
+body{padding:12px 12px 40px;max-width:640px;margin:auto;color:#e8ecf1;font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;background:#0e1116ee;padding:8px 0;z-index:2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+h1{font-size:20px;margin:0 0 2px}
+#rb{background:#2f6df6;color:#fff;border:0;border-radius:12px;padding:14px 18px;font-size:18px;font-weight:700;margin-top:8px;width:100%;min-height:50px}
+#rb:disabled{opacity:.55}
+.upd{font-size:13px;color:#9aa5b1}.upd b{color:#e8ecf1}
+.msg{font-size:13px;color:#9aa5b1;min-height:18px;margin-top:4px}
+
+.trk{color:#e8ecf1;font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;max-width:640px;margin:auto}
+.trk .msg{font-size:13px;color:#9aa5b1;min-height:18px;margin-top:4px}
+.trk .banner{background:#4a2b00;border:1px solid #a86a00;color:#ffd699;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.trk .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.trk .sum div{background:#171c24;border-radius:10px;padding:8px;text-align:center}
+.trk .sum b{display:block;font-size:18px}
+.trk .sum span{font-size:11px;color:#9aa5b1}
+.trk .card{background:#171c24;border-radius:14px;padding:12px 14px;margin:10px 0;border-left:5px solid #888}
+.trk .card.alive{border-color:#2fb36b}
+.trk .card.busted,.trk .card.lost{border-color:#e5484d;opacity:.9}
+.trk .card.won{border-color:#f5c542}
+.trk .card.unknown,.trk .card.even{border-color:#888}
+.trk .top{display:flex;justify-content:space-between;align-items:center}
+.trk .plat{font-size:12px;color:#9aa5b1;text-transform:uppercase;letter-spacing:.06em}
+.trk .badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:#333}
+.trk .badge.alive{background:#12391f;color:#5ee59a}
+.trk .badge.busted,.trk .badge.lost{background:#431a1c;color:#ff8a8e}
+.trk .badge.won{background:#43380f;color:#ffd75e}
+.trk h2{font-size:17px;margin:4px 0 2px;word-break:break-word}
+.trk .big{font-size:34px;font-weight:800;line-height:1.1}
+.trk .big.dead{color:#ff6b70}
+.trk .big.won{color:#ffd75e}
+.trk .big.dim2{color:#6b7580}
+.trk .sub{font-size:13px;color:#b5beca;margin-bottom:4px}
+.trk .dim{color:#8a95a3;font-size:12.5px}
+.trk .warn{color:#ffb454}
+.trk .meta{font-size:14px;margin-top:6px}
+.trk .stat{font-size:13px;color:#9aa5b1;margin:2px 0 6px}
+.trk .chip{display:inline-block;background:#26303d;border-radius:99px;padding:1px 9px;font-size:12px;margin-left:4px}
+.trk .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.trk .grid3 div{background:#202733;border-radius:8px;padding:5px;text-align:center}
+.trk .grid3 b{display:block}
+.trk .grid3 span{font-size:11px;color:#9aa5b1}
+.trk details{margin-top:6px}
+.trk summary{color:#7fb0ff;font-size:14px}
+.trk ul{padding-left:18px;margin:6px 0}
+.trk li{margin:5px 0;font-size:14px}
+.trk .p{color:#ffb454;font-weight:600}
+.trk table{width:100%;border-collapse:collapse;font-size:13px}
+.trk td,.trk th{padding:3px 4px;text-align:right}
+.trk th{color:#9aa5b1;font-weight:500}
+.trk td:first-child,.trk th:first-child{text-align:left}
+.trk .foot{font-size:12px;color:#7d8794;margin-top:18px}
+.trk h3{font-size:14px;color:#9aa5b1;margin:18px 0 0;text-transform:uppercase;letter-spacing:.06em}
+.trk *{box-sizing:border-box}
+.trk .upd{font-size:13px;color:#9aa5b1}
+
+.trk{max-width:none}
+</style></head><body>
+<header><h1>Live slip tracker</h1>
+<div class="upd">Numbers computed <b id="stamp">loading…</b> <span id="age"></span></div>
+<button id="rb" type="button">Refresh now</button><div class="msg" id="msg"></div></header>
+<div id="warn"></div><div id="out"><p class="dim">Loading…</p></div>
+<script>
+const RAW="https://raw.githubusercontent.com/blainemt/betting-streamlit/main/tracker_data/tracker_body.json";
+const STALE_MIN=30;let cur=null,busy=false;
+function ptDate(ms){return new Date(ms).toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});}
+function ageText(){if(!cur)return"";const m=Math.max(0,Math.floor((Date.now()-cur.generated_ms)/60000));return"("+(m<1?"under a minute":m+" min")+" ago)";}
+function paint(){
+  if(!cur)return;
+  document.getElementById("stamp").textContent=cur.stamp;document.getElementById("age").textContent=ageText();
+  let w="";const m=(Date.now()-cur.generated_ms)/60000;
+  if(cur.date!==ptDate(Date.now()))w+='<div class="trk"><div class="banner">Showing '+cur.date+'. Today ('+ptDate(Date.now())+') is being built; this page picks it up within about 10-15 minutes.</div></div>';
+  else if(m>STALE_MIN&&cur.n_open>0)w+='<div class="trk"><div class="banner">These numbers are '+Math.floor(m)+' min old; the publisher may be behind. Chances move fast in-game.</div></div>';
+  document.getElementById("warn").innerHTML=w;
+}
+async function load(manual){
+  if(busy)return;busy=true;const b=document.getElementById("rb"),msg=document.getElementById("msg");b.disabled=true;
+  msg.textContent=manual?"Loading the newest published numbers…":"Auto-refreshing…";
+  try{
+    const r=await fetch(RAW+"?cb="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    if(!cur||d.generated_ms>=cur.generated_ms){cur=d;document.getElementById("out").innerHTML=d.html;}
+    msg.textContent=manual?"Loaded the newest published numbers (computed "+d.stamp+"). The publisher recomputes about every 10 min.":"";
+  }catch(e){msg.textContent="Could not reach GitHub just now; showing the last numbers loaded.";}
+  b.disabled=false;busy=false;paint();
+}
+document.getElementById("rb").addEventListener("click",()=>load(true));
+setInterval(()=>load(false),600000);setInterval(paint,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(false);});
+load(false);
+</script></body></html>

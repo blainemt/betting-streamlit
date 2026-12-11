@@ -40,4 +40,8 @@ if old:
 OUT.parent.mkdir(exist_ok=True)
 tmp = OUT.with_suffix('.tmp')
 tmp.write_text(text + '\n'); os.replace(tmp, OUT)
+sys.path.insert(0, str(HERE))
+import tracker_view
+btmp = OUT.parent / 'tracker_body.tmp'
+btmp.write_text(json.dumps(tracker_view.static_payload(d), ensure_ascii=False, separators=(',', ':')) + '\n'); os.replace(btmp, OUT.parent / 'tracker_body.json')
 print('wrote', OUT, d.get('generated_at'))

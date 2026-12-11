@@ -204,7 +204,7 @@ def load_best(remote=True):
     return max(cands, key=_gen) if cands else None
 
 
-def render_body(d, now=None):
+def render_body(d, now=None, banners=True):
     """Returns (html_body, info) where info has the stamp, age_min and flags."""
     now = now or time.time()
     ps = d.get('page_slot') or {}
@@ -221,9 +221,9 @@ def render_body(d, now=None):
     bad = [r for r in rows if r.get('bucket') in ('busted', 'lost')]
     won = [r for r in rows if r.get('bucket') == 'won']
     other = [r for r in rows if r not in alive + bad + won]
-    if d.get('date') != today:
+    if banners and d.get('date') != today:
         banner += '<div class="banner">Showing %s. Today (%s) is being built; this page picks it up within about 10-15 minutes.</div>' % (E(str(d.get('date'))), today)
-    elif age_min > STALE_MIN and (alive or other):
+    elif banners and age_min > STALE_MIN and (alive or other):
         banner += '<div class="banner">These numbers are %d min old; the publisher may be behind. Chances move fast in-game.</div>' % age_min
     cards = lambda rs: ''.join(card_kalshi(r) if r['platform'] == 'Kalshi' else card_dabble(r) for r in rs)
     b = '<div class="sum"><div><b>%d</b><span>alive</span></div><div><b>%d</b><span>busted / lost</span></div><div><b>%d</b><span>won</span></div></div>' % (len(alive), len(bad), len(won))
@@ -243,3 +243,12 @@ def render_body(d, now=None):
         b += '<p class="dim">No Dabble slips on record today.</p>'
     b += '<p class="foot">Kalshi chances are the product of live bid/ask midpoints across open legs, so they swing in-game. Estimates, not odds. A ticket with a missed leg shows 0%%. Data computed %s. Read-only page; nothing here places bets.</p>' % E(stamp)
     return '<style>' + CSS + '</style><div class="trk">' + banner + b + '</div>', dict(stamp=stamp, age_min=age_min, date=d.get('date'), n=len(rows), gdt=gdt)
+
+
+def static_payload(d):
+    """JSON for the GitHub Pages copy: pre-rendered cards (no time-dependent banners; the page adds those) + timestamps."""
+    h, info = render_body(d, banners=False)
+    ps = d.get('page_slot') or {}
+    rows = ps.get('rows') or []
+    return dict(html=h, stamp=info['stamp'], generated_ms=int(info['gdt'].timestamp() * 1000), date=d.get('date'),
+                n_rows=len(rows), n_open=sum(1 for r in rows if r.get('bucket') in ('alive', None, 'unknown')))
