@@ -59,7 +59,9 @@ h1{font-size:20px;margin:0 0 2px}
 .trk .upd{font-size:13px;color:#9aa5b1}
 
 .trk{max-width:none}
+#ptr{position:fixed;top:0;left:0;right:0;display:flex;justify-content:center;pointer-events:none;z-index:5;transform:translateY(-44px);transition:transform .15s}#ptr span{background:#2f6df6;color:#fff;border-radius:99px;padding:6px 14px;font-size:14px;font-weight:700;margin-top:6px}
 </style></head><body>
+<div id="ptr"><span id="ptrt">Pull down to refresh</span></div>
 <header><h1>Live slip tracker</h1>
 <div class="upd">Numbers computed <b id="stamp">loading…</b> <span id="age"></span></div>
 <button id="rb" type="button">Refresh now</button><div class="msg" id="msg"></div></header>
@@ -81,15 +83,54 @@ async function load(manual){
   if(busy)return;busy=true;const b=document.getElementById("rb"),msg=document.getElementById("msg");b.disabled=true;
   msg.textContent=manual?"Loading the newest published numbers…":"Auto-refreshing…";
   try{
-    const r=await fetch(RAW+"?cb="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);
-    const d=await r.json();
+    const d=await newest();lastLoad=Date.now();
     if(!cur||d.generated_ms>=cur.generated_ms){cur=d;document.getElementById("out").innerHTML=d.html;}
     msg.textContent=manual?"Loaded the newest published numbers (computed "+d.stamp+"). The publisher recomputes about every 10 min.":"";
   }catch(e){msg.textContent="Could not reach GitHub just now; showing the last numbers loaded.";}
   b.disabled=false;busy=false;paint();
 }
+// Newest published data: ask GitHub which commit is latest (cached at most 60 s), then read that exact
+// commit's file, which can never be an older cached copy. Falls back to the branch file.
+const REPO="https://api.github.com/repos/blainemt/betting-streamlit";
+async function newest(){
+  try{
+    const c=await fetch(REPO+"/commits?path=tracker_data/tracker_body.json&per_page=1&cb="+Date.now(),{cache:"no-store"});
+    if(c.ok){const j=await c.json();const sha=j&&j[0]&&j[0].sha;
+      if(sha){const r=await fetch("https://raw.githubusercontent.com/blainemt/betting-streamlit/"+sha+"/tracker_data/tracker_body.json",{cache:"no-store"});
+        if(r.ok)return await r.json();}}
+  }catch(e){}
+  const r=await fetch(RAW+"?cb="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);
+  return await r.json();
+}
+let lastLoad=0;
 document.getElementById("rb").addEventListener("click",()=>load(true));
-setInterval(()=>load(false),600000);setInterval(paint,30000);
+setInterval(()=>{if(!document.hidden)load(false);},120000);setInterval(paint,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(false);});
+window.addEventListener("pageshow",e=>{if(e.persisted)load(false);});
+window.addEventListener("focus",()=>{if(Date.now()-lastLoad>30000)load(false);});
+// Pull down from the top of the page to refresh (Safari has no built-in pull-to-refresh).
+(function(){
+  const ptr=document.getElementById("ptr"),t=document.getElementById("ptrt");
+  let y0=null,pull=0,armed=false;
+  const top=()=>(window.scrollY||document.documentElement.scrollTop||0)<=0;
+  document.addEventListener("touchstart",e=>{if(e.touches.length===1&&top()){y0=e.touches[0].clientY;pull=0;armed=false;}else y0=null;},{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(y0===null)return;
+    pull=e.touches[0].clientY-y0;
+    if(pull>8&&top()){const d=Math.min(pull,140);ptr.style.transition="none";ptr.style.transform="translateY("+(-44+d*0.6)+"px)";armed=pull>70;t.textContent=armed?"Release to refresh":"Pull down to refresh";}
+    else if(pull<=0){ptr.style.transform="";}
+  },{passive:true});
+  const end=()=>{if(y0===null)return;const go=armed;y0=null;armed=false;ptr.style.transition="transform .15s";
+    if(go){ptr.style.transform="translateY(0)";t.textContent="Refreshing…";load(true).finally(()=>{setTimeout(()=>{ptr.style.transform="";},400);});}
+    else ptr.style.transform="";};
+  document.addEventListener("touchend",end,{passive:true});
+  document.addEventListener("touchcancel",end,{passive:true});
+})();
+// Scrolling back up to the top refreshes too, if the last load was over 20 s ago.
+(function(){let wasDown=false;window.addEventListener("scroll",()=>{
+  const y=window.scrollY||document.documentElement.scrollTop||0;
+  if(y>200)wasDown=true;
+  else if(y<=2&&wasDown){wasDown=false;if(Date.now()-lastLoad>20000)load(true);}
+},{passive:true});})();
 load(false);
 </script></body></html>
