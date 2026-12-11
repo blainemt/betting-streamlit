@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import tracker_view
 
 DATA = Path(__file__).resolve().parent / 'data'
 
@@ -69,22 +70,49 @@ def show_rows(rows, ranked=True):
     st.dataframe(df[cols], hide_index=True, width='stretch', column_config={k: st.column_config.NumberColumn('Model %' if k == 'Model %' else k.replace('_',' ').title(), format='percent') for k in ['Model %','market_prob','break_even','gap']})
 
 
+@st.cache_data(ttl=45, show_spinner=False)
+def _tracker_data():
+    return tracker_view.load_best(remote=True)
+
+
+def live_tracker():
+    """First tab: today's Kalshi tickets and Dabble slips. Data is published by publish_tracker.sh (see TRACKER.md)."""
+    st.markdown('### Live slip tracker')
+    if st.button('🔄 Refresh now', type='primary', width='stretch', key='trk_refresh'):
+        st.cache_data.clear()
+        st.toast('Loaded the newest published numbers.')
+
+    @st.fragment(run_every='60s')
+    def body():
+        d = _tracker_data()
+        if not d:
+            st.info('No tracker data published yet.')
+            return
+        html_body, info = tracker_view.render_body(d)
+        st.caption(f"Numbers computed **{info['stamp']}** ({max(0, int(info['age_min']))} min ago) · page checks for new numbers every minute · updated about every 10 min")
+        st.html(html_body)
+    body()
+    st.caption('Refresh loads the newest numbers published to this page (recomputed about every 10 minutes). It cannot trigger a recompute from here. Read-only; nothing here places bets.')
+
+
 def main():
-    st.set_page_config(page_title='Paper betting snapshot', page_icon='📊', layout='wide')
+    st.set_page_config(page_title='Live slip tracker', page_icon='📊', layout='wide')
     st.markdown('<style>.block-container{padding:1.2rem;max-width:1450px} @media(max-width:640px){.block-container{padding:.6rem} h1{font-size:1.7rem}}</style>', unsafe_allow_html=True)
     meta = load('meta.json')
-    st.warning('Paper only, unproven — probabilities have not established an edge against closing lines.')
-    st.caption(f"Snapshot: {meta.get('snapshot_at', 'unavailable')} · America/Los_Angeles · read-only")
-    st.title('Betting research snapshot')
-    st.caption('Paper rule reference: Model ≥89%; Kalshi YES ask ≤90¢; Model minus ask gap ≤15 percentage points. Shared eligibility and ticket safety gates also apply.')
-    with st.expander('HC paper and unders qualification'):
-        st.write('HC is a paper scanner (paper:hc_scan), with no orders or ticket logging. These cutoffs do not establish calibration or profitability. NBA player legs require a captured confirmed starting five before the freeze; projected lineups do not qualify. NHL skater props require captured confirmed participation before the freeze; missing, projected, late or conflicting evidence blocks admission, and explicit scratches are excluded.')
-        st.write('Unders require at least 100 forward legs in the market and a Wilson lower bound ≥60%, plus Model ≥89%, price/gap, eligibility and ticket gates. Dabble legs are frozen paper references; verify the actual ticket payout.')
-        st.info('HC and unders results are unavailable unless explicitly exported. Empty exported lists do not prove that there are no games or candidates. Use saved rules, readiness and exclusion counters; missing evidence remains unavailable.')
-    if meta.get('warnings'):
-        with st.expander('Snapshot notices'): st.write(meta['warnings'])
-    top, alt, gaps, record, calculator = st.tabs(['Top lists', 'Alt 50', 'Gaps', 'Calibration / track record', 'Dabble payout calculator'])
+    tracker, top, alt, gaps, record, calculator = st.tabs(['Live tracker', 'Top lists', 'Alt 50', 'Gaps', 'Calibration / track record', 'Dabble payout calculator'])
+    with tracker:
+        live_tracker()
     with top:
+        st.warning('Paper only, unproven — probabilities have not established an edge against closing lines.')
+        st.caption(f"Snapshot: {meta.get('snapshot_at', 'unavailable')} · America/Los_Angeles · read-only")
+        st.title('Betting research snapshot')
+        st.caption('Paper rule reference: Model ≥89%; Kalshi YES ask ≤90¢; Model minus ask gap ≤15 percentage points. Shared eligibility and ticket safety gates also apply.')
+        with st.expander('HC paper and unders qualification'):
+            st.write('HC is a paper scanner (paper:hc_scan), with no orders or ticket logging. These cutoffs do not establish calibration or profitability. NBA player legs require a captured confirmed starting five before the freeze; projected lineups do not qualify. NHL skater props require captured confirmed participation before the freeze; missing, projected, late or conflicting evidence blocks admission, and explicit scratches are excluded.')
+            st.write('Unders require at least 100 forward legs in the market and a Wilson lower bound ≥60%, plus Model ≥89%, price/gap, eligibility and ticket gates. Dabble legs are frozen paper references; verify the actual ticket payout.')
+            st.info('HC and unders results are unavailable unless explicitly exported. Empty exported lists do not prove that there are no games or candidates. Use saved rules, readiness and exclusion counters; missing evidence remains unavailable.')
+        if meta.get('warnings'):
+            with st.expander('Snapshot notices'): st.write(meta['warnings'])
         sport = st.selectbox('Sport', ['nba','nfl','nhl','mlb'], format_func=str.upper)
         kind = st.radio('List', ['props50','all100'], format_func=lambda v: 'Props 50' if v == 'props50' else 'All 100', horizontal=True)
         sort = st.selectbox('Sort by', ['Model %','Gap'])
