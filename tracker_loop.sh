@@ -21,6 +21,9 @@ while true; do
     echo "$(date '+%F %T') compute (age ${age}m sameday=$sameday)" >> "$LOG"
     (cd /workspace/master-betting && timeout 300 python3 research/live_tracker/compute.py >> "$LOG" 2>&1) || echo "$(date '+%F %T') compute failed rc=$?" >> "$LOG"
   fi
+  # Dec 15 2026: box-score post-check (research/live_tracker/postcheck/stat_check.py) marks tickets busted when a leg
+  # is already lost on the ESPN box score but compute.py left it open (self-placed tickets have no log row).
+  (cd /workspace/master-betting && timeout 200 python3 research/live_tracker/postcheck/stat_check.py >> "$LOG" 2>&1) || true
   m=$(stat -c %Y "$SRC/latest.json" 2>/dev/null || echo 0)   # publish whenever latest.json changed (our compute, the webapp's, or the Page routine's)
   if [ "$m" != "$lastm" ]; then
     echo "$(date '+%F %T') publish" >> "$LOG"
