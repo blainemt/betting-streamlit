@@ -68,9 +68,9 @@ def card_kalshi(r):
     label = {'alive': 'ALIVE', 'busted': 'BUSTED', 'won': 'WON'}.get(b, b.upper())
     legs = r['legs']
     if b == 'busted':
-        big = '<div class="big dead">0%</div><div class="sub">A leg already missed. This ticket cannot pay.</div>'
+        big = '<div class="big dead">0%</div><div class="sub">Busted</div>'
     elif b == 'won':
-        big = '<div class="big won">WON</div><div class="sub">Every leg hit.</div>'
+        big = '<div class="big won">WON</div>'
     else:
         hit = r['hit']
         kind = r.get('model_kind')
@@ -86,22 +86,18 @@ def card_kalshi(r):
         if hit is None or hit < 0:
             big = '<div class="big">unknown%s</div>' % mslash
         else:
-            pre = ('<span class="dim"> · pregame %s</span>' % pct(r['pre'])) if r.get('pre', -1) >= 0 else ''
             if r.get('unknown'):
-                big = '<div class="big">≤ %s%s</div><div class="sub warn">Upper bound: %d leg(s) unpriced and left out.</div>' % (pct(hit), mslash, r['unknown'])
+                big = '<div class="big">≤ %s%s</div><div class="sub warn">%d unpriced</div>' % (pct(hit), mslash, r['unknown'])
             else:
                 big = '<div class="big">%s%s</div>' % (pct(hit), mslash)
             if has_model and kind == 'pure':
-                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model</span> <span class="dim">(%d/%d open legs modeled)</span>%s</div>' % (n, m, pre)
+                big += '<div class="sub">Live / <span style="color:#7fb0ff;font-weight:700">Model</span></div>'
             elif has_model:
-                extra = (', %d unpriced' % r['model_unpriced']) if r.get('model_unpriced') else ''
-                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model est</span> <span class="dim">(%d/%d open legs modeled, rest live-priced%s)</span>%s</div>' % (n, m, extra, pre)
+                big += '<div class="sub">Live / <span style="color:#7fb0ff;font-weight:700">Model est</span> <span class="dim">(%d/%d legs)</span></div>' % (n, m)
             elif 'model_kind' in r:
-                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model n/a</span>%s</div>' % pre
+                big += '<div class="sub">Live / <span style="color:#7fb0ff;font-weight:700">Model n/a</span></div>'
             else:
-                big += '<div class="sub">chance every leg hits (live-priced)%s</div>' % pre
-    if b == 'busted':
-        big += model_line(r, b)
+                big += '<div class="sub">Live</div>'
     stat = '%d hit · %d lost · %d open%s' % (r['won'], r['lost'], r['open'], (' · %d unpriced' % r['unknown']) if r.get('unknown') else '')
     buys = '<span class="chip">%d buys counted</span>' % copies if copies > 1 else ''
     mx = (' (%gx)' % round(r['payout_x'], 1)) if r.get('payout_x', -1) and r['payout_x'] > 0 else ''
@@ -117,7 +113,7 @@ def card_kalshi(r):
     if b == 'busted':
         payline = payblock('Would have paid ' + money(r['payout']), mx.strip(' ()'), '', dead=True)
     else:
-        payline = payblock('Pays ' + money(r['payout']), mx.strip(' ()'), 'if every leg hits' + (' · all %d buys counted' % copies if copies > 1 else ''))
+        payline = payblock('Pays ' + money(r['payout']), mx.strip(' ()'), ('all %d buys' % copies) if copies > 1 else '')
     return card(b, r['name'], 'Kalshi', label, big, payline + '<div class="meta2">%d legs · stake %s %s</div>' % (legs, money(r['stake']), buys), stat, d + note)
 
 
