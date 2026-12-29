@@ -29,6 +29,39 @@ def pct(v):
     return '%.1f%%' % v
 
 
+def pct_small(v):
+    """Like pct(), but keeps tiny chances visible (0.0001% instead of rounding to 0.000%)."""
+    if v is not None and 0 < v < 0.001:
+        t = '%.6f' % v
+        t = t.rstrip('0')
+        if len(t.split('.')[1]) < 4:
+            t = t + '0' * (4 - len(t.split('.')[1]))
+        return t + '%'
+    return pct(v)
+
+
+def model_line(r, b):
+    """Model's predicted chance the parlay wins, shown under the live-priced line."""
+    if 'model_kind' not in r:
+        return ''
+    kind = r.get('model_kind')
+    if b == 'busted' or kind == 'lost':
+        return '<div class="sub model">model predicted chance to win: 0% (a leg missed)</div>'
+    if b == 'won' or kind == 'won':
+        return ''
+    n, m = r.get('model_n', 0), r.get('model_m', 0)
+    v = r.get('model', -1)
+    if kind == 'na' or v is None or v < 0 or not n:
+        return '<div class="sub model">Model: n/a <span class="dim">(no model probability on record for its open legs)</span></div>'
+    if kind == 'pure':
+        return '<div class="sub model">model predicts <b>%s</b> chance to win <span class="dim">(%d/%d open legs modeled)</span></div>' % (pct_small(v), n, m)
+    extra = ''
+    if r.get('model_unpriced'):
+        extra = ', %d unpriced and left out' % r['model_unpriced']
+    return ('<div class="sub model">Model est <b>%s</b> chance to win <span class="dim">(%d/%d open legs modeled, rest live-priced%s)</span></div>'
+            % (pct_small(v), n, m, extra))
+
+
 def card_kalshi(r):
     b = r.get('bucket') or ('busted' if r['status'] == 'lost' else 'won' if r['status'] == 'won' else 'alive')
     copies = r.get('copies', 1) or 1
@@ -49,6 +82,7 @@ def card_kalshi(r):
             else:
                 big = '<div class="big">%s</div>' % pct(hit)
             big += '<div class="sub">chance every leg hits (live-priced)%s</div>' % pre
+    big += model_line(r, b)
     stat = '%d hit · %d lost · %d open%s' % (r['won'], r['lost'], r['open'], (' · %d unpriced' % r['unknown']) if r.get('unknown') else '')
     buys = '<span class="chip">%d buys counted</span>' % copies if copies > 1 else ''
     mx = (' (%gx)' % round(r['payout_x'], 1)) if r.get('payout_x', -1) and r['payout_x'] > 0 else ''
@@ -168,6 +202,8 @@ CSS = """
 .trk .big.won{color:#ffd75e}
 .trk .big.dim2{color:#6b7580}
 .trk .sub{font-size:13px;color:#b5beca;margin-bottom:4px}
+.trk .sub.model{color:#9fc5ff}
+.trk .sub.model b{color:#cfe0ff}
 .trk .dim{color:#8a95a3;font-size:12.5px}
 .trk .warn{color:#ffb454}
 .trk .meta{font-size:14px;margin-top:6px}

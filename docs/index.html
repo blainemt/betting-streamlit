@@ -105,29 +105,51 @@ setInterval(()=>{if(!document.hidden)load(false);},120000);setInterval(paint,300
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(false);});
 window.addEventListener("pageshow",e=>{if(e.persisted)load(false);});
 window.addEventListener("focus",()=>{if(Date.now()-lastLoad>30000)load(false);});
-// Pull down from the top of the page to refresh (Safari has no built-in pull-to-refresh).
+// Pull down from the top of the page to refresh.
+// Dec 28 2026 fix: iPhone Safari can end a pull at the top with touchcancel (rubber-band / gesture takeover)
+// instead of touchend, the finger can drift sideways, and scrollY can sit a pixel or two off 0, so the old
+// handler often never fired. Now: a mostly-vertical pull of >= 60 px that starts at the top refreshes on
+// touchend OR touchcancel, and the refresh reloads the page itself with a cache-busting query so the newest
+// page code and numbers both load (a plain reload can reuse GitHub Pages' 10-minute cached copy).
 (function(){
   const ptr=document.getElementById("ptr"),t=document.getElementById("ptrt");
-  let y0=null,pull=0,armed=false;
-  const top=()=>(window.scrollY||document.documentElement.scrollTop||0)<=0;
-  document.addEventListener("touchstart",e=>{if(e.touches.length===1&&top()){y0=e.touches[0].clientY;pull=0;armed=false;}else y0=null;},{passive:true});
+  const THRESH=60;
+  let y0=null,x0=null,pull=0,armed=false,done=false;
+  const top=()=>(window.scrollY||document.documentElement.scrollTop||document.body.scrollTop||0)<=4;
+  function ptrReload(){
+    if(done)return;done=true;
+    ptr.style.transition="transform .15s";ptr.style.transform="translateY(0)";t.textContent="Refreshing…";
+    const msg=document.getElementById("msg");if(msg)msg.textContent="Refreshing…";
+    const u=new URL(location.href);u.searchParams.set("r",Date.now().toString(36));
+    setTimeout(()=>location.replace(u.toString()),150);
+  }
+  window.ptrReload=ptrReload;
+  document.addEventListener("touchstart",e=>{
+    if(e.touches.length===1&&top()){y0=e.touches[0].clientY;x0=e.touches[0].clientX;pull=0;armed=false;}else y0=null;
+  },{passive:true});
   document.addEventListener("touchmove",e=>{
     if(y0===null)return;
     pull=e.touches[0].clientY-y0;
-    if(pull>8&&top()){const d=Math.min(pull,140);ptr.style.transition="none";ptr.style.transform="translateY("+(-44+d*0.6)+"px)";armed=pull>70;t.textContent=armed?"Release to refresh":"Pull down to refresh";}
-    else if(pull<=0){ptr.style.transform="";}
+    const dx=Math.abs(e.touches[0].clientX-x0);
+    if(pull>8&&dx<pull&&top()){
+      const d=Math.min(pull,140);ptr.style.transition="none";ptr.style.transform="translateY("+(-44+d*0.6)+"px)";
+      armed=pull>=THRESH;t.textContent=armed?"Release to refresh":"Pull down to refresh";
+    }else if(pull<=0){armed=false;ptr.style.transform="";}
+    else if(!top()){y0=null;armed=false;ptr.style.transform="";}
   },{passive:true});
-  const end=()=>{if(y0===null)return;const go=armed;y0=null;armed=false;ptr.style.transition="transform .15s";
-    if(go){ptr.style.transform="translateY(0)";t.textContent="Refreshing…";load(true).finally(()=>{setTimeout(()=>{ptr.style.transform="";},400);});}
-    else ptr.style.transform="";};
+  const end=()=>{
+    if(y0===null){return;}
+    const go=armed;y0=null;armed=false;ptr.style.transition="transform .15s";
+    if(go)ptrReload();else ptr.style.transform="";
+  };
   document.addEventListener("touchend",end,{passive:true});
   document.addEventListener("touchcancel",end,{passive:true});
 })();
-// Scrolling back up to the top refreshes too, if the last load was over 20 s ago.
+// Scrolling back up to the top refreshes the numbers, if the last load was over 20 s ago.
 (function(){let wasDown=false;window.addEventListener("scroll",()=>{
   const y=window.scrollY||document.documentElement.scrollTop||0;
   if(y>200)wasDown=true;
-  else if(y<=2&&wasDown){wasDown=false;if(Date.now()-lastLoad>20000)load(true);}
+  else if(y<=4&&wasDown){wasDown=false;if(Date.now()-lastLoad>20000)load(true);}
 },{passive:true});})();
 load(false);
 </script></body></html>
