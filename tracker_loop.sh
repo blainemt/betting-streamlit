@@ -17,7 +17,7 @@ PY
 lastm=0
 while true; do
   read age sameday < <(age_and_day)
-  if [ "$sameday" = 0 ] || [ "$age" -ge 9 ]; then
+  if [ "$sameday" = 0 ] || [ "$age" -ge 3 ]; then
     echo "$(date '+%F %T') compute (age ${age}m sameday=$sameday)" >> "$LOG"
     (cd /workspace/master-betting && timeout 300 python3 research/live_tracker/compute.py >> "$LOG" 2>&1) || echo "$(date '+%F %T') compute failed rc=$?" >> "$LOG"
   fi
@@ -30,5 +30,5 @@ while true; do
     bash /workspace/betting-streamlit/publish_tracker.sh >> "$LOG" 2>&1
     lastm=$m
   fi
-  sleep 60
+  sleep 30
 done

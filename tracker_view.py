@@ -73,16 +73,35 @@ def card_kalshi(r):
         big = '<div class="big won">WON</div><div class="sub">Every leg hit.</div>'
     else:
         hit = r['hit']
+        kind = r.get('model_kind')
+        n, m = r.get('model_n', 0), r.get('model_m', 0)
+        mv = r.get('model', -1)
+        has_model = ('model_kind' in r) and kind not in (None, 'na', 'lost', 'won') and mv is not None and mv >= 0 and n
+        if has_model:
+            mslash = ' <span style="color:#6b7580;font-weight:500">/</span> <span style="color:#7fb0ff">%s</span>' % pct_small(mv)
+        elif 'model_kind' in r:
+            mslash = ' <span style="color:#6b7580;font-weight:500">/</span> <span style="color:#7fb0ff;font-size:24px;font-weight:700">n/a</span>'
+        else:
+            mslash = ''
         if hit is None or hit < 0:
-            big = '<div class="big">unknown</div>'
+            big = '<div class="big">unknown%s</div>' % mslash
         else:
             pre = ('<span class="dim"> · pregame %s</span>' % pct(r['pre'])) if r.get('pre', -1) >= 0 else ''
             if r.get('unknown'):
-                big = '<div class="big">≤ %s</div><div class="sub warn">Upper bound: %d leg(s) unpriced and left out.</div>' % (pct(hit), r['unknown'])
+                big = '<div class="big">≤ %s%s</div><div class="sub warn">Upper bound: %d leg(s) unpriced and left out.</div>' % (pct(hit), mslash, r['unknown'])
             else:
-                big = '<div class="big">%s</div>' % pct(hit)
-            big += '<div class="sub">chance every leg hits (live-priced)%s</div>' % pre
-    big += model_line(r, b)
+                big = '<div class="big">%s%s</div>' % (pct(hit), mslash)
+            if has_model and kind == 'pure':
+                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model</span> <span class="dim">(%d/%d open legs modeled)</span>%s</div>' % (n, m, pre)
+            elif has_model:
+                extra = (', %d unpriced' % r['model_unpriced']) if r.get('model_unpriced') else ''
+                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model est</span> <span class="dim">(%d/%d open legs modeled, rest live-priced%s)</span>%s</div>' % (n, m, extra, pre)
+            elif 'model_kind' in r:
+                big += '<div class="sub">live-priced / <span style="color:#7fb0ff">model n/a</span>%s</div>' % pre
+            else:
+                big += '<div class="sub">chance every leg hits (live-priced)%s</div>' % pre
+    if b == 'busted':
+        big += model_line(r, b)
     stat = '%d hit · %d lost · %d open%s' % (r['won'], r['lost'], r['open'], (' · %d unpriced' % r['unknown']) if r.get('unknown') else '')
     buys = '<span class="chip">%d buys counted</span>' % copies if copies > 1 else ''
     mx = (' (%gx)' % round(r['payout_x'], 1)) if r.get('payout_x', -1) and r['payout_x'] > 0 else ''
